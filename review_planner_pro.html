@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>복습 플래너 PRO</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body { font-family: Arial; margin:0; padding:0; transition:0.3s;}
+.dark { background:#1e1e1e; color:white; }
+header { padding:15px; text-align:center; background:#4CAF50; color:white;}
+button { padding:6px 10px; margin:3px;}
+.container { padding:15px;}
+.calendar { display:grid; grid-template-columns: repeat(7,1fr); gap:5px;}
+.day { border:1px solid #ccc; min-height:90px; padding:5px; font-size:12px;}
+.task { padding:3px; margin:2px 0; border-radius:4px; font-size:11px; cursor:pointer;}
+</style>
+</head>
+<body>
+
+<header>
+복습 플래너 PRO 📚
+<button onclick="toggleDark()">🌙</button>
+</header>
+
+<div class="container">
+
+<h3>과목 추가</h3>
+<input type="text" id="subjectName">
+<input type="color" id="subjectColor">
+<button onclick="addSubject()">추가</button>
+
+<h3>학습 추가</h3>
+<select id="subjectSelect"></select>
+<input type="text" id="studyContent">
+<button onclick="addStudy()">추가</button>
+
+<h3>
+<button onclick="changeMonth(-1)">◀</button>
+<span id="monthLabel"></span>
+<button onclick="changeMonth(1)">▶</button>
+</h3>
+
+<div class="calendar" id="calendar"></div>
+
+<h3>통계</h3>
+<canvas id="statsChart"></canvas>
+
+</div>
+
+<script>
+const intervals=[1,7,14,30,60];
+let subjects=JSON.parse(localStorage.getItem("subjects"))||[];
+let tasks=JSON.parse(localStorage.getItem("tasks"))||[];
+let currentDate=new Date();
+
+function save(){
+localStorage.setItem("subjects",JSON.stringify(subjects));
+localStorage.setItem("tasks",JSON.stringify(tasks));
+}
+
+function toggleDark(){document.body.classList.toggle("dark");}
+
+function addSubject(){
+const name=subjectName.value;
+const color=subjectColor.value;
+subjects.push({name,color});
+save();
+renderSubjects();
+}
+
+function renderSubjects(){
+subjectSelect.innerHTML="";
+subjects.forEach((s,i)=>{
+let op=document.createElement("option");
+op.value=i;
+op.textContent=s.name;
+subjectSelect.appendChild(op);
+});
+}
+renderSubjects();
+
+function addStudy(){
+let idx=subjectSelect.value;
+let content=studyContent.value;
+let today=new Date();
+intervals.forEach(i=>{
+let d=new Date();
+d.setDate(today.getDate()+i);
+tasks.push({subject:subjects[idx],content,date:d.toDateString(),done:false});
+});
+save();
+renderCalendar();
+}
+
+function changeMonth(n){
+currentDate.setMonth(currentDate.getMonth()+n);
+renderCalendar();
+}
+
+function renderCalendar(){
+calendar.innerHTML="";
+let year=currentDate.getFullYear();
+let month=currentDate.getMonth();
+monthLabel.textContent=`${year}년 ${month+1}월`;
+
+let firstDay=new Date(year,month,1).getDay();
+let lastDate=new Date(year,month+1,0).getDate();
+
+for(let i=0;i<firstDay;i++){
+calendar.appendChild(document.createElement("div"));
+}
+
+for(let d=1;d<=lastDate;d++){
+let date=new Date(year,month,d);
+let div=document.createElement("div");
+div.className="day";
+div.innerHTML=`<strong>${d}</strong>`;
+
+tasks.filter(t=>t.date===date.toDateString())
+.forEach(t=>{
+let task=document.createElement("div");
+task.className="task";
+task.style.background=t.subject.color;
+task.textContent=t.content;
+if(t.done) task.style.textDecoration="line-through";
+task.onclick=()=>{t.done=!t.done;save();renderCalendar();}
+div.appendChild(task);
+});
+
+calendar.appendChild(div);
+}
+renderChart();
+}
+
+function renderChart(){
+let subjectCount={};
+tasks.forEach(t=>{
+if(!subjectCount[t.subject.name])
+subjectCount[t.subject.name]=0;
+if(t.done) subjectCount[t.subject.name]++;
+});
+
+new Chart(statsChart,{
+type:'bar',
+data:{
+labels:Object.keys(subjectCount),
+datasets:[{
+label:'완료 개수',
+data:Object.values(subjectCount),
+backgroundColor:'rgba(75,192,192,0.6)'
+}]
+}
+});
+}
+
+renderCalendar();
+</script>
+</body>
+</html>
